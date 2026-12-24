@@ -6,6 +6,10 @@ All notable changes to hc-tui are documented here. The format follows
 
 ## Unreleased
 
+### Added
+
+- hc-tui only: `--remote ssh+docker://[user@]host[:port]/[user@]container` connects to an `hc` session inside a remote Docker container through `ssh` and the host's `docker` CLI.
+
 ## 0.1.55 — 2026-12-23
 
 ### Fixed
