@@ -1,0 +1,16 @@
+# Tasks
+
+## 1. Implement SHA-256 authority-namespaced `ControlPath` in `hc-proto`
+
+- [x] 1.1 Generalize `control_options` and `ssh_base_argv` in `crates/hc-proto/src/endpoint/mod.rs` to accept an optional socket filename prefix (`Option<&str>`), accounting for `prefix.len()` in the `CONTROL_PATH_MAX` bound check while keeping `Remote::argv` on `ControlPath=<dir>/%C`, and verify `cargo test -p hc-proto --test endpoint` passes.
+- [x] 1.2 Add `sha2 = { version = "0.10", default-features = false }` to `crates/hc-proto/Cargo.toml`, implement the authority-tag helper (`sd<13-base32>-` over `b"ssh+docker\0"` + canonical `SshDocker::write_authority` using `sha2::Sha256` and unpadded lowercase RFC 4648 base32) in a dedicated `crates/hc-proto/src/endpoint/control_tag.rs` module (keeping `ssh_docker.rs` under ~400 lines), and wire it into `SshDocker::argv`. Add unit tests in `control_tag.rs` and `crates/hc-proto/tests/endpoint_ssh_docker.rs` covering deterministic known-answer vectors (short and long valid authorities, plus verifying `alias-93151` and `alias-94659` produce distinct tags), distinct tags for distinct SSH aliases/users/ports, identical tags across containers on the same authority and equivalent IPv6 spellings (`[0:0::1]` vs `[::1]`), strict separation from plain `Remote` `%C`, and exact `ControlPath` length-bound fallback accounting for the 16-byte prefix; verify `cargo test -p hc-proto --lib` and `cargo test -p hc-proto --test endpoint_ssh_docker` pass.
+
+## 2. Update transport tests, real-`sshd` regression test, and docs
+
+- [x] 2.1 Update `ssh_docker_argv_ctrl_inner` in `crates/hc-proto/tests/transport_ssh_docker.rs` to expect the deterministic `ControlPath={runtime}/hc-tui-ssh/sd<13-base32>-%C` format and verify `cargo test -p hc-proto --test transport_ssh_docker` passes.
+- [x] 2.2 Add an isolated two-alias `SetEnv DOCKER_CONTEXT` regression test in `crates/hc-proto/tests/sshd_ssh_docker.rs` (using its own isolated short `/tmp` `XDG_RUNTIME_DIR` and socket cleanup so existing socket-count and master-recovery assertions in `sshd_ssh_docker_end_to_end` are untouched) where `alias-ctx-a` and `alias-ctx-b` resolve to the same `(127.0.0.1, port, user)` with different `SetEnv DOCKER_CONTEXT` values while `alias-ctx-a`'s `ControlMaster` stays active; verify distinct control sockets, distinct `SSH_CONNECTION`, distinct remote `DOCKER_CONTEXT` and `core.id`, and per-alias master reuse on subsequent streams. Run `cargo test -p hc-proto --test sshd_ssh_docker -- --ignored --nocapture` in at least one environment with local `sshd` installed (and report explicitly if any secondary environment lacks `sshd`).
+- [x] 2.3 Update `docs/remote.md` (around line 81) and `CHANGELOG.md` (`Unreleased`) to document `ssh+docker://` authority-namespaced `ControlPath=<dir>/sd<tag>-%C` isolation (plain SSH separation, distinct SSH alias/`SetEnv DOCKER_CONTEXT` isolation, and same-authority `ControlPersist=600` reuse caveat when editing `~/.ssh/config` in place), and verify the documented behavior matches the implementation and spec.
+
+## 3. Verification
+
+- [x] 3.1 Run the full pre-commit suite required by `AGENTS.md`: `cargo fmt --check`, `cargo clippy --all-targets -- -D warnings`, and full workspace `cargo test`, confirming all checks pass with zero warnings.
