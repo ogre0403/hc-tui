@@ -1,8 +1,7 @@
 name: release
 
-# pull_request lets the full matrix prove itself before the first tag;
-# paths limits it to the files this workflow exercises.
 on:
+  workflow_dispatch:
   push:
     tags: ["v*"]
   pull_request:
