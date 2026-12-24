@@ -10,6 +10,10 @@ All notable changes to hc-tui are documented here. The format follows
 
 - hc-tui only: `--remote ssh+docker://[user@]host[:port]/[user@]container` connects to an `hc` session inside a remote Docker container through `ssh` and the host's `docker` CLI, using authority-namespaced `ControlPath=<dir>/sd<tag>-%C` sockets to isolate `ssh+docker://` from plain SSH and across distinct SSH config aliases (such as differing `SetEnv DOCKER_CONTEXT` stanzas).
 
+### Fixed
+
+- Hardened Unix SSH `ControlPath` handling across both plain SSH and `ssh+docker://`: reserve OpenSSH's 17-byte temporary mux bind suffix (`MAX_SOCKET_PATH - 17`: 90 bytes on Linux, 86 on macOS) and omit `hc-tui`'s control options without creating a control directory whenever the resolved directory is non-absolute, non-UTF-8, or contains whitespace, quotes, `%`, `$`, or control characters.
+
 ## 0.1.55 — 2026-12-23
 
 ### Fixed
