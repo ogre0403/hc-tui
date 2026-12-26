@@ -11,24 +11,43 @@ on:
       - tools/**
       - scripts/install.sh
       - dist/**
+  workflow_dispatch:
+    inputs:
+      targets:
+        description: "Which targets to build"
+        required: false
+        default: "all"
+        type: choice
+        options: ["all", "macos-only", "linux-only"]
 
 permissions:
   contents: read
 
 jobs:
+  setup:
+    runs-on: ubuntu-latest
+    outputs:
+      matrix: ${{ steps.set-matrix.outputs.matrix }}
+    steps:
+      - id: set-matrix
+        run: |
+          case "${{ inputs.targets }}" in
+            macos-only)
+              echo 'matrix={"include":[{"os":"macos-latest","target":"aarch64-apple-darwin","ztarget":""},{"os":"macos-latest","target":"x86_64-apple-darwin","ztarget":"x86_64-macos"}]}' >> "$GITHUB_OUTPUT"
+              ;;
+            linux-only)
+              echo 'matrix={"include":[{"os":"ubuntu-latest","target":"x86_64-unknown-linux-musl","ztarget":"x86_64-linux-musl"},{"os":"ubuntu-24.04-arm","target":"aarch64-unknown-linux-musl","ztarget":"aarch64-linux-musl"}]}' >> "$GITHUB_OUTPUT"
+              ;;
+            *)
+              echo 'matrix={"include":[{"os":"ubuntu-latest","target":"x86_64-unknown-linux-musl","ztarget":"x86_64-linux-musl"},{"os":"ubuntu-24.04-arm","target":"aarch64-unknown-linux-musl","ztarget":"aarch64-linux-musl"},{"os":"macos-latest","target":"aarch64-apple-darwin","ztarget":""},{"os":"macos-latest","target":"x86_64-apple-darwin","ztarget":"x86_64-macos"}]}' >> "$GITHUB_OUTPUT"
+              ;;
+          esac
+
   build:
+    needs: setup
     strategy:
       fail-fast: false
-      matrix:
-        include:
-          # ztarget is the Zig -Dtarget name build.rs passes for a
-          # cross build; the native leg stays empty.
-          - { os: ubuntu-latest, target: x86_64-unknown-linux-musl, ztarget: x86_64-linux-musl }
-          # Native arm runner: zig cc as linker fails on the erratum
-          # flag CI's rustc adds (-Wl,--fix-cortex-a53-843419).
-          - { os: ubuntu-24.04-arm, target: aarch64-unknown-linux-musl, ztarget: aarch64-linux-musl }
-          - { os: macos-latest, target: aarch64-apple-darwin, ztarget: "" }
-          - { os: macos-latest, target: x86_64-apple-darwin, ztarget: x86_64-macos }
+      matrix: ${{ fromJson(needs.setup.outputs.matrix) }}
     runs-on: ${{ matrix.os }}
     timeout-minutes: 120
     steps:
